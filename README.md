@@ -1,24 +1,40 @@
 ## Current Infrastructure
 
-- **Hypervisor:** Proxmox VE on a Dell Optiplex 3060 (8GB RAM, 500GB HDD)
+- **Hypervisors:** Three standalone Proxmox VE hosts
+  - Dell OptiPlex 3060 (24GB RAM, 500GB HDD), main host
+  - Two G6 hosts (16GB RAM and SSD each)
 - **Networking:** Netgear GS108Tv3 managed switch, GL.iNet GL-MT300N-V2 travel router (repeater mode) providing WAN
-- **Domain Controller:** Windows Server 2022 (Desktop Experience), VirtIO drivers, 60GB disk
-- **SIEM:** Ubuntu Server running Wazuh manager, indexer, and dashboard
-- **Additional VMs:** Kali Linux (offensive tooling)
+- **Remote Access:** WireGuard tunnel from the travel router to an authorized external endpoint
+- **Domain Controller:** Windows Server 2022 (Desktop Experience) for `khoo.local`
+- **Client:** Windows 11 Pro, domain joined
+- **SIEM:** Ubuntu Server running the Wazuh manager, indexer, and dashboard
+- **Offensive Tooling:** Kali Linux on bare metal
 
 ## Completed Work
 
-### Active Directory Domain Controller
-Stood up a Windows Server 2022 VM on Proxmox, installed the Active Directory Domain Services role, promoted it to a domain controller, and configured the domain from scratch, including DHCP and basic network connectivity for client VMs to join.
+### Active Directory Domain
+Installed Active Directory Domain Services on Windows Server 2022, promoted the server to a domain controller, configured the domain from scratch, and joined a Windows 11 client (resolving a DNS misconfiguration along the way).
 
-*(write-up and configs still to be published, see Repo Structure below)*
+### AD Joiner Automation
+Wrote a PowerShell script that creates users from a CSV into department OUs, with a duplicate username check. See `AD Setup`.
 
 ### Wazuh SIEM Deployment
-Deployed a full Wazuh stack (manager, indexer, dashboard) on a dedicated Ubuntu Server VM and enrolled the domain controller as a monitored agent, including resolving a chain of real install/config failures along the way. See `/Wazuh/wazuh-siem-deployment.md` for the full write-up.
+Deployed a full Wazuh stack on a dedicated Ubuntu Server VM and enrolled the domain controller as a monitored agent, resolving a chain of install and config failures. See [the deployment write-up](Wazuh/wazuh-siem-deployment.md).
+
+### Wazuh Log Ingestion Troubleshooting
+Fixed a Filebeat crash, DC clock skew, duplicate alerts, and a missing index template, then verified the pipeline with a failed login (Event ID 4771). See [the troubleshooting write-up](Wazuh/wazuh-log-ingestion-troubleshooting.md).
+
+### Proxmox Host Migration
+Moved the domain controller and Windows 11 VMs to a second host using `vzdump`, `scp`, and `qmrestore` to relieve a RAM bottleneck.
 
 ## In Progress
 
-- **Attack simulation:** Atomic Red Team and password spraying against the domain, hunting specific Windows Security Event IDs (e.g. 4625 failed logons) and validating detection in Wazuh
-- **Additional agent coverage:** enrolling the Windows 11 client VM
+- **JML lifecycle:** adding Mover and Leaver processes to the Joiner automation
+- **Attack simulation:** Atomic Red Team and password spraying against the domain, validating detection of failed logon events (4771, 4776, 4625) in Wazuh
+- **Additional agent coverage:** enrolling the Windows 11 client
+
+## Planned
+
+- **Hybrid identity:** connecting `khoo.local` to Microsoft Entra ID to learn directory sync and SSO
 - **VLAN segmentation** on the GS108Tv3
-- **Vulnerability scanning** via OpenVAS or Nessus
+- **Vulnerability scanning** with OpenVAS or Nessus
